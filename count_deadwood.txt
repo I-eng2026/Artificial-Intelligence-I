@@ -1,0 +1,28 @@
+Count Deadwood Analysis:
+
+Initially,
+The current solution implements a brute-force approach to find the optimal arrangement of cards into melds (sets and runs) that minimizes deadwood points. It generates all possible melds by examining every combination of cards, then searches for non-overlapping meld collections that minimize leftover deadwood.
+
+The algorithm's inefficiencies:
+1. **Exponential meld generation**: Uses itertools.combinations to generate all subsets of size 3 to 10, checking each for meld validity. For a 10-card hand, this is C(10,3) + C(10,4) + ... + C(10,10) = 968 combinations
+2. **Redundant meld checking**: Tests arbitrary card combinations for meld validity, when melds have strong structural constraints (same rank for sets, consecutive same-suit for runs)
+3. **Set operations in hot path**: Uses Python set union (`used | meld`) at every recursion level, creating new set objects
+4. **No pruning on meld generation**: Generates melds of all sizes including large ones that are rarely valid
+5. **Repeated deadwood calculations**: Recomputes `sum(deadwood_points[...])` for melds at every branch
+
+Key observations:
+1. **Melds are highly constrained**: Sets require 3-4 cards of the same rank. Runs require 3+ consecutive cards of the same suit. These can be enumerated directly
+2. **Hand is only 10 cards**: The state space is bounded, making bitmask representation ideal
+3. **Meld overlap is the core challenge**: The same card can potentially belong to multiple melds, requiring careful selection
+4. **Direct enumeration is faster**: Instead of testing all combinations, enumerate valid sets and runs directly from the hand structure
+
+Optimization strategies implemented:
+1. **Direct meld enumeration**: Generate sets by grouping cards by rank, generate runs by grouping cards by suit and finding consecutive sequences
+2. **Bitmask representation**: Represent card usage as a 10-bit integer for O(1) overlap checking
+3. **Pre-computed deadwood values**: Cache deadwood points per card and per meld before recursion
+4. **Efficient pruning**: Skip melds that overlap with already-used cards using bitwise AND
+5. **Meld ordering**: Process melds in an order that maximizes early pruning
+
+The key insight is that valid melds can be enumerated directly from the hand's structure rather than testing all combinations. A 10-card hand has at most a handful of valid sets (at most 4 rank groups with 3+ cards) and a limited number of valid runs (at most 4 suits, each with short consecutive sequences). This reduces meld generation from O(2^10) combination testing to O(n) direct enumeration.
+
+With these optimizations, the solution handles all test cases efficiently by avoiding redundant computation and leveraging the problem's structural constraints for fast meld discovery and selection.

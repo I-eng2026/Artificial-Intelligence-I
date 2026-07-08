@@ -1,0 +1,33 @@
+Count Morse Analysis:
+
+Initially,
+The current solution implements a recursive algorithm to count permutations of letters that produce the same Morse code message. It tries each unused letter at each position, checking if its Morse code matches the message substring. While functional, this approach has performance issues due to redundant computations and inefficient data structures.
+
+The algorithm's inefficiencies:
+1. **No memoization**: Despite the comment about @lru_cache, the current implementation doesn't use it, causing redundant exploration of identical subproblems
+2. **Set operations in hot path**: Creating new frozensets with `remaining - {ch}` at every recursion level is expensive
+3. **String slicing overhead**: `message[pos:end]` creates new string objects repeatedly
+4. **Dictionary lookups**: Accessing `available[ch]` in the inner loop adds overhead
+5. **No early pruning**: Continues exploring even when remaining letters cannot possibly complete the message
+
+Key observations:
+1. **Overlapping subproblems**: The same (position, remaining_letters) state can be reached through different paths
+2. **Limited letter set**: Each letter appears at most once, bounding the state space
+3. **Prefix matching**: We only need to check if a Morse code is a prefix at the current position
+4. **Message length constraint**: Can prune when remaining message is too short for any remaining letter
+
+Optimization strategies implemented:
+1. **Proper memoization**: Use @lru_cache with hashable state representation
+2. **Bit manipulation for letter sets**: Represent remaining letters as bitmask for faster operations
+3. **Pre-computed data structures**: Cache Morse codes and create efficient lookup tables
+4. **Early termination**: Check if remaining message length can accommodate remaining letters
+5. **Prefix tree optimization**: For very large letter sets, use trie structure for efficient prefix matching
+
+Additional optimizations:
+1. **Length-based pruning**: Pre-compute min/max lengths of remaining letters' Morse codes
+2. **Character frequency analysis**: Try more selective letters first to fail fast
+3. **Parallel prefix matching**: Check multiple positions simultaneously when possible
+
+The key insight is that memoization transforms this from exponential time to polynomial time in the number of unique states. Combined with efficient state representation using bitmasks instead of sets, this dramatically improves performance.
+
+With these optimizations, the solution handles large messages and letter sets efficiently by avoiding redundant computation and using fast bitwise operations for state manipulation.

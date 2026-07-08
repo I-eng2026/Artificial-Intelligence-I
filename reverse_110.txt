@@ -1,0 +1,20 @@
+Reverse Rule 110: 
+Initially,
+Running the test case on my computer timeouts after testcase #1741, taking a total of 20s accounting for the ryerson_letter_grade function that takes 0.001 seconds. The initial solution implements a backtracking algorithm to find the previous configuration. It does so by trying to fill in 3 of the previous bits, then attempting to check for the middle element. This however keeps recursing because this line:
+                right = prev[(check_pos + 1) % n] if check_pos + 1 < pos else None
+Prevents us from checking the right cell until our array is completely filled. This turns the solution into a brute force search. 
+
+ There are a couple problems. First it makes use of slow operations (append and pop) on a slow data structure (lists), then we are not leveraging all the constraints and finally we could prune earlier than just checking pos - 1.
+
+In the solution proposed for this problem we implemented:
+Proper constraint propagation: When we set a position, we immediately check all affected positions, we check how this position acts as a left, center or right neighbor
+
+We do so by creating a reverse_map where for any given bit, we have the possible previous left value computed. And for any given output bit and previous left bit, we have the possible right value computed. And for all the previous data we can predict the possible center values. 
+
+In python we can also leverage bitwise operations and convert a list of bits into an integer for ease of manipulation. Through bitwise operation we can speed the apply_rule_110 function significantly. 
+
+The intuition is to precompute as much as possible so before backtracking we initialize the states and keep track of whether or not each cell is filled or no. The rest of the strategy is backtracking and fetching/propagating constraints.
+
+With this optimized solution, all the test case pass and the reverse_110 functions runs in 16.164 seconds
+
+

@@ -1,0 +1,122 @@
+# Python Lab Report
+
+## Problem 110: Reverse the Rule 110
+
+### Initial Solution
+The initial solution implements a backtracking algorithm to find the previous configuration of a Rule 110 cellular automaton. It fills in previous bits left-to-right, attempting to check the middle element once 3 bits are placed. However, this line:
+
+```python
+right = prev[(check_pos + 1) % n] if check_pos + 1 < pos else None
+```
+
+prevents checking the right cell until the array is completely filled, since `check_pos + 1 < pos` is almost always False. This turns the solution into a brute force search with no early pruning.
+
+### Inefficiencies
+1. Slow operations (append/pop) on lists
+2. Not leveraging all constraints — only checks position `pos - 1`
+3. No pruning until the entire state is filled
+
+### Optimized Solution
+1. **Constraint propagation**: When a position is assigned, immediately check all affected positions — where it acts as left, center, or right neighbor
+2. **Most Constrained Variable heuristic**: Choose the next position to fill based on which creates the most new constraints, detecting conflicts earlier
+3. **Bitwise verification**: Convert state to integer for fast final verification via bit operations
+4. **Pre-allocated arrays**: Use fixed-size arrays with a `filled` tracker instead of growing lists
+
+### Key Insight
+Precompute as much as possible before backtracking. Initialize states, track which cells are filled, and propagate constraints at each step rather than deferring all validation to the end.
+
+---
+
+## Problem 108: Painted into a Corner
+
+### Initial Solution
+The initial solution identifies all corners in O(n²) time, then uses depth-first search trying to remove points from each corner. It picks corners arbitrarily and only prunes when `depth >= best[0] - 1`.
+
+### Inefficiencies
+1. No intelligent corner selection — misses opportunities to choose the most constrained corners
+2. No forced move detection — doesn't identify corners where only one point is shared with others
+3. Linear search through all corners at each recursion level
+4. Limited pruning and no memoization
+
+### Optimized Solution
+1. **Forced move detection**: If a corner has exactly one point shared with other active corners, removing that point is always optimal — take it immediately
+2. **Most constrained corner selection**: Choose corners with the fewest remaining valid points to maximize early conflict detection
+3. **Greedy lower bound pruning**: Estimate minimum removals needed using a greedy cover, prune branches that can't beat the best
+4. **Bitset state representation**: Track active corners and removed points as bitmasks for O(1) overlap checks
+5. **Memoization**: Cache results for small instances keyed on (active_corners_mask, removed_mask)
+6. **Point importance ordering**: Within a corner, try removing the most-shared point first
+
+### Bug Fix
+The initial optimized version had `state_key` referenced outside the block where it was assigned, causing a `NameError` when no forced moves existed. Fixed by moving the assignment before the branch.
+
+---
+
+## Problem 114: Stepping Stones
+
+### Initial Solution
+The initial solution tries every empty position for each stone k, checking if the sum of neighboring stones equals k. This is an O(n²) scan per stone, recalculating sums from scratch each time.
+
+### Inefficiencies
+1. Full board scan for each stone — most positions won't have sum k
+2. Redundant neighbor sum recalculations
+3. No incremental updates when placing/removing stones
+4. No early termination
+
+### Optimized Solution
+1. **Sum-indexed position sets**: Maintain `positions_by_sum[k]` — the set of empty positions whose neighbor sum is k. This gives O(1) lookup for valid positions
+2. **Incremental sum updates**: When placing stone k, only update the sums of its ≤8 neighbors rather than rescanning the board
+3. **Dedicated `cell_sum` dictionary**: Track each empty position's neighbor sum independently from the board, updated with simple +k/-k operations
+4. **Pre-computed neighbor cache**: Compute neighbor lists once at initialization
+5. **Early termination**: If `positions_by_sum[k]` is empty, no stone k can be placed
+
+### Bug Fix (First Attempt Crashed)
+The first optimized version had a double-counting bug. The `update_neighbor_sums` function recalculated `old_sum` by reading from `board`, but `board` had already been modified:
+- **Placing**: `board[pos] = k` was set before the update call, so the new stone was counted in `old_sum`, then added again as `stone_value`
+- **Removing**: `del board[pos]` happened before the update call, so `old_sum` didn't include the stone, then `stone_value` was subtracted, producing incorrect sums
+
+The fix was to maintain a separate `cell_sum` dictionary as the single source of truth, updated with direct +k/-k arithmetic rather than re-reading from `board`.
+
+---
+
+## Problem 120: Count the Permorsetations
+
+### Initial Solution
+The initial solution recursively tries each unused letter at each position, checking if its Morse code matches the message substring. It uses frozensets for the remaining letters and has no memoization.
+
+### Inefficiencies
+1. No memoization despite overlapping subproblems — the same (position, remaining_letters) state is reached through different orderings
+2. Creating new frozensets with `remaining - {ch}` at every recursion level
+3. String slicing `message[pos:end]` creates new objects repeatedly
+4. No early pruning based on message length constraints
+
+### Optimized Solution
+1. **Memoization with `@lru_cache`**: Cache results keyed on (position, used_mask) — the bitmask makes states hashable and comparison fast
+2. **Bitmask for letter tracking**: Represent used letters as an integer bitmask. Membership check, add, and remove are all O(1) bitwise operations
+3. **Length-based pruning**: Pre-compute min/max Morse code lengths. If remaining message can't fit remaining letters (too short or too long), prune immediately
+4. **Byte-level comparison**: Encode message as bytes and compare character-by-character to avoid string slice allocation
+
+### Key Insight
+Memoization transforms this from O(n!) to O(2^n × m) where n is the number of letters and m is the message length. The bitmask representation makes this practical since each letter appears at most once.
+
+---
+
+## Problem 122: Count Deadwood (Gin Rummy)
+
+### Initial Solution
+The initial solution generates all possible melds by testing every combination of cards (C(10,3) + C(10,4) + ... = 968 subsets), checking each for meld validity, then searches for non-overlapping collections minimizing deadwood.
+
+### Inefficiencies
+1. Exponential meld generation — tests arbitrary combinations when melds have strong structural constraints
+2. Set operations (`used | meld`) at every recursion level
+3. Repeated deadwood sum calculations per branch
+4. No pruning on meld generation
+
+### Optimized Solution
+1. **Direct meld enumeration**: Generate sets by grouping cards by rank (at most 13 groups), generate runs by grouping by suit and finding consecutive sequences. Reduces meld discovery from O(2^10) to O(n)
+2. **Bitmask representation**: Each meld and used-card state is a 10-bit integer. Overlap check is a single `&` operation
+3. **Pre-computed values**: Deadwood savings per meld calculated once before recursion
+4. **Meld ordering**: Sort melds by value (highest first) to find good solutions early
+5. **Upper bound pruning**: Before recursing, check if all remaining non-overlapping melds could possibly beat the current best
+
+### Key Insight
+Valid melds are highly constrained — sets need 3-4 same-rank cards, runs need 3+ consecutive same-suit cards. Enumerating them directly from the hand's structure is orders of magnitude faster than testing all combinations.

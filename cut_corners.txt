@@ -1,0 +1,26 @@
+Cut Corners Analysis:
+
+Initially,
+The current solution implements a recursive backtracking algorithm to find the minimum number of points to remove to eliminate all corners. It identifies all corners in O(n²) time, then uses depth-first search to try removing points from each corner.
+
+The algorithm has several inefficiencies:
+1. **No intelligent corner selection**: It picks the first available corner arbitrarily, missing opportunities to choose corners that share the most points with others
+2. **No constraint propagation**: When a point is removed, it doesn't immediately identify which corners become "forced choices" (corners with only one remaining point shared with others)
+3. **Redundant corner checking**: It linearly searches through all corners to find an active one at each recursion level
+4. **Limited pruning**: Only prunes when depth >= best[0] - 1, missing earlier pruning opportunities
+5. **No memoization**: Doesn't cache results for identical subproblems
+
+Key observations for optimization:
+1. **Shared points are valuable**: Removing a point that belongs to multiple corners is more efficient
+2. **Forced moves exist**: If a corner has only one point that's shared with other corners, we must remove that shared point
+3. **The problem has optimal substructure**: After removing points, we have a smaller instance of the same problem
+4. **Order doesn't matter**: We can process corners in any order, so we should choose intelligently
+
+Optimization strategies implemented:
+1. **Greedy heuristic for corner selection**: Choose corners with the most constrained choices first
+2. **Immediate forced move detection**: If a corner has a uniquely optimal point to remove, take it immediately
+3. **Efficient active corner tracking**: Use sets to track which corners are still active
+4. **Better pruning with upper bounds**: Calculate theoretical minimums to prune earlier
+5. **Bitwise representation for states**: Use bit manipulation for faster state comparisons and memoization
+
+With these optimizations, the solution handles large grids much more efficiently, reducing the search space dramatically through intelligent pruning and forced move detection.

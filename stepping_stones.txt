@@ -1,0 +1,52 @@
+Stepping Stones Analysis:
+
+Initially,
+The current solution implements a backtracking algorithm to find the longest sequence of consecutively numbered stones that can be placed on an n×n board. The algorithm tries every empty position for each stone k, checking if the sum of neighboring stones equals k. This approach has severe performance issues that cause timeouts on larger boards.
+
+The algorithm's inefficiencies:
+1. **Full board scan for each stone**: For every stone k, it examines all n² positions, even though most won't have sum k
+2. **Redundant neighbor sum calculations**: Recalculates sums from scratch for positions whose neighborhoods haven't changed
+3. **No early pruning**: Continues searching even when certain branches cannot possibly improve the best result
+4. **Inefficient position checking**: Uses nested loops and dictionary lookups for every position check
+5. **No constraint propagation**: When placing a stone, doesn't update affected positions' sums incrementally
+
+Key observations:
+1. **Limited valid positions**: For stone k, only positions with neighbor sum exactly k are valid
+2. **Sums change locally**: Placing a stone only affects the sums of its 8 neighbors
+3. **Monotonic progression**: Stones must be placed in strictly increasing order (2, 3, 4, ...)
+4. **Sum bounds**: A position's sum is bounded by the number of neighbors times the highest stone placed
+
+Optimization strategies implemented:
+1. **Sum-indexed position sets**: Maintain sets of positions grouped by their current neighbor sum
+2. **Incremental sum updates**: When placing/removing a stone, only update affected neighbors' sums
+3. **Efficient neighbor computation**: Pre-compute and cache neighbor relationships
+4. **Early termination**: Stop when no positions have the required sum for the next stone
+5. **Bitboard representation**: For small boards, use bit manipulation for faster state tracking
+
+Additional optimizations:
+1. **Symmetry reduction**: Exploit board symmetries to reduce search space
+2. **Heuristic pruning**: Prioritize positions that keep future options open
+3. **Memoization**: Cache board states to avoid recomputing identical configurations
+
+The key insight is that maintaining sum-indexed sets eliminates the O(n²) scan per stone, reducing it to O(1) lookup plus O(neighbors) updates. This transforms the algorithm from O(n² × max_stone) to O(neighbors × max_stone) per branch.
+
+With these optimizations, the solution efficiently handles larger boards and finds longer stone sequences by avoiding redundant computation and leveraging the problem's structural constraints.
+
+First optimization attempt - why it crashed:
+
+The optimized solution crashed with a tuple being raised as an exception. The root cause is a double-counting bug in the incremental sum update logic. The update_neighbor_sums function recalculates old_sum by reading from board, but board has already been modified before the function is called:
+
+1. When placing: board[pos] = k is set BEFORE update_neighbor_sums is called. So for any neighbor of pos that is also a neighbor of pos's neighbors, the sum read from board already includes the new stone. Then update_neighbor_sums adds stone_value again, double-counting it.
+
+2. When removing: del board[pos] happens BEFORE update_neighbor_sums is called. So old_sum doesn't include the removed stone, and then stone_value is subtracted, making the sum go negative or incorrect.
+
+This corrupts the positions_by_sum data structure, causing positions to be filed under wrong sums, leading to invalid state and eventually the crash.
+
+Revised approach:
+
+Instead of recalculating old_sum from board inside update_neighbor_sums, maintain a separate sums array that tracks each empty position's current neighbor sum. This array is the single source of truth and is updated incrementally:
+
+1. **Dedicated sum tracking**: A dictionary mapping each position to its current neighbor sum, independent of board reads
+2. **Correct update order**: When placing stone k at pos, first update the sum array for all empty neighbors (add k to their sum), then move them between positions_by_sum buckets based on old and new values from the sum array
+3. **Symmetric undo**: When backtracking, subtract k from the same neighbors' sums and move them back
+4. **No board re-reading**: The sum array is never derived from board during updates, eliminating the ordering dependency that caused the bug

@@ -1,0 +1,24 @@
+% pancake_scramble(+Text, -Result)
+% Performs the full pancake scramble algorithm on Text
+pancake_scramble(Text, Result) :-
+    string_chars(Text, CharList),
+    length(CharList, Len),
+    pancake_scramble_helper(CharList, Len, ScrambledList),
+    string_chars(Result, ScrambledList).
+
+% pancake_scramble_helper(+List, +N, -Result)
+% Performs pancake scramble starting with flips of size N down to 2
+pancake_scramble_helper(List, 1, List) :- !.
+pancake_scramble_helper(List, N, Result) :-
+    N > 1,
+    pancake_flip(List, N, FlippedList),
+    N1 is N - 1,
+    pancake_scramble_helper(FlippedList, N1, Result).
+
+% pancake_flip(+List, +N, -Flipped)
+% Flips the first N elements of List
+pancake_flip(List, N, Flipped) :-
+    length(Prefix, N),
+    append(Prefix, Suffix, List),
+    reverse(Prefix, ReversedPrefix),
+    append(ReversedPrefix, Suffix, Flipped).

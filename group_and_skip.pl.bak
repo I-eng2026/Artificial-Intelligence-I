@@ -1,0 +1,21 @@
+% group_and_skip(+N, +Out, +In, -Leftovers)
+% Converts N to base Out/In representation, collecting leftovers in reverse order
+group_and_skip(N, Out, In, Leftovers) :-
+    group_and_skip_helper(N, Out, In, [], Leftovers).
+
+% Base case: when N is 0, we're done
+group_and_skip_helper(0, _, _, Acc, Acc) :- !.
+
+% Recursive case: process current N
+group_and_skip_helper(N, Out, In, Acc, Leftovers) :-
+    N > 0,
+    % Calculate leftovers (remainder when dividing by Out)
+    Remainder is N mod Out,
+    % Calculate number of complete groups
+    Groups is N // Out,
+    % Calculate new N (Groups * In coins put back)
+    NewN is Groups * In,
+    % Add current remainder to accumulator (most recent first)
+    NewAcc = [Remainder|Acc],
+    % Continue with new N
+    group_and_skip_helper(NewN, Out, In, NewAcc, Leftovers).

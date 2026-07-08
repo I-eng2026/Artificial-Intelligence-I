@@ -1,0 +1,54 @@
+% extract_increasing(+Digits, -Nums)
+% Extracts strictly increasing numbers from a digit string
+extract_increasing(Digits, Nums) :-
+    string_chars(Digits, DigitList),
+    extract_numbers(DigitList, 0, [], Nums).
+
+% Base case: no more digits, return accumulated numbers in reverse order
+extract_numbers([], _, Acc, Nums) :-
+    reverse(Acc, Nums).
+
+% Try to find the next number that's larger than LastNum
+extract_numbers(DigitList, LastNum, Acc, Nums) :-
+    find_next_number(DigitList, LastNum, Number, RemainingDigits),
+    !,  % Cut to prevent backtracking once we find a valid number
+    extract_numbers(RemainingDigits, Number, [Number|Acc], Nums).
+
+% If no valid number can be found, we're done
+extract_numbers(_, _, Acc, Nums) :-
+    reverse(Acc, Nums).
+
+% find_next_number(+DigitList, +LastNum, -Number, -RemainingDigits)
+% Finds the smallest number > LastNum that can be formed from the start of DigitList
+find_next_number(DigitList, LastNum, Number, RemainingDigits) :-
+    find_next_number_helper(DigitList, LastNum, [], Number, RemainingDigits).
+
+% Try building numbers of increasing length until we find one > LastNum
+find_next_number_helper([Digit|Rest], LastNum, CurrentDigits, Number, RemainingDigits) :-
+    append(CurrentDigits, [Digit], NewDigits),
+    digits_to_number(NewDigits, CandidateNumber),
+    (   CandidateNumber > LastNum ->
+        Number = CandidateNumber,
+        RemainingDigits = Rest
+    ;   find_next_number_helper(Rest, LastNum, NewDigits, Number, RemainingDigits)
+    ).
+
+% Convert list of digit characters to number
+digits_to_number(DigitChars, Number) :-
+    maplist(char_digit, DigitChars, Digits),
+    digits_to_num(Digits, Number).
+
+% Convert character digit to numeric digit
+char_digit(Char, Digit) :-
+    char_code(Char, Code),
+    char_code('0', ZeroCode),
+    Digit is Code - ZeroCode.
+
+% Convert list of digits to number
+digits_to_num(Digits, Number) :-
+    digits_to_num(Digits, 0, Number).
+
+digits_to_num([], Acc, Acc).
+digits_to_num([D|Rest], Acc, Number) :-
+    NewAcc is Acc * 10 + D,
+    digits_to_num(Rest, NewAcc, Number).
